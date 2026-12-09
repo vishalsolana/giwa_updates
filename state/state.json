@@ -1,0 +1,353 @@
+{
+ "docs": {
+  "fail_streak": 0,
+  "pages": {
+   "https://docs.giwa.io/giwa-chain/en": {
+    "hash": "388a83d5c3d186f712546150574858488251dc3a18cb4f60559a63d50e01991d",
+    "title": "Page Not Found"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/bridging": {
+    "hash": "139fbe4ade02706e8a202a7a7c892534e0470609314a5dabe1028ee6f1968a4c",
+    "title": "Bridging"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/bridging/erc-20": {
+    "hash": "3b42858b8b3d44cef103acedde773de6d3fa5ff50dff909ce78c7ddfb6fc0cdd",
+    "title": "Bridging ERC-20 Token"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/bridging/eth": {
+    "hash": "00be9f17a76916ac2dcbe4f961656c1517280bda4511f4bdbaa957759211d950",
+    "title": "Bridging ETH"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/connect-to-giwa": {
+    "hash": "ffe7be90df9a405e6ac11baea9900f8c35696cbb6fa998625d414090ae00b968",
+    "title": "Connect to GIWA"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/faucets": {
+    "hash": "6752f8b1a49102377f61390b995d6f358206cd0401648ecceffb9f20a286a4be",
+    "title": "Claim Test ETH"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/giwa-playground": {
+    "hash": "00f1308fe5e717d2861a6145b25fa2221f6aa79b5516c7962b9fe46738a2f682",
+    "title": "GIWA Playground"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/smart-contract": {
+    "hash": "eb88f8e18cd1343a27d594ad9def1be13099572d31f15f57a71af3de9c86a613",
+    "title": "Smart Contracts"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/smart-contract/develop": {
+    "hash": "1c7adf765277c74ad0882f7b227e755a3dd0cf3d071af7c7824f85ab4e0d1996",
+    "title": "Develop Smart Contracts"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/smart-contract/develop/foundry": {
+    "hash": "b85a6549e550d3fbe6f395077e5d8ea96b84d1063b856f7378f31473c9fb6631",
+    "title": "Develop with Foundry"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/smart-contract/develop/hardhat": {
+    "hash": "c9570be7a95329455088d500be3be2379f23a0db09d8bbdea4d5364c676c70b4",
+    "title": "Develop with Hardhat"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/smart-contract/develop/remix-ide": {
+    "hash": "d669952dd83c27e966cc0fa9b618c59f11e8bd5ac2690b84e9fc80bbfb9de363",
+    "title": "Develop with Remix IDE"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/smart-contract/issue-a-token": {
+    "hash": "2a56e20a1f4027cb5486b475d9d29a94d2aaa311aabd5de99b87be16220dd2c0",
+    "title": "Deploy a Token Contract"
+   },
+   "https://docs.giwa.io/giwa-chain/en/get-started/smart-contract/onchainverifiable": {
+    "hash": "dbea7d151aa7b5d19a6e3d164b5e13bb8d7ae88857d14cfcb769b3e403010386",
+    "title": "Develop an OnchainVerifiable Contract"
+   },
+   "https://docs.giwa.io/giwa-chain/en/giwa-ecosystem/bojagi": {
+    "hash": "ec8685fe89cf7e43030f70a16baab9fb362732cade28dd595ba918a39d10d913",
+    "title": "Bojagi"
+   },
+   "https://docs.giwa.io/giwa-chain/en/giwa-ecosystem/dojang": {
+    "hash": "7995260ce7cf010b775f7f70d975d467248a9cfcba3f6aad889a31e08bba3fd0",
+    "title": "Dojang"
+   },
+   "https://docs.giwa.io/giwa-chain/en/giwa-ecosystem/dojang/contracts": {
+    "hash": "98856b672cfd3558aeb3e698c39de142056aa51f7f6a9e4fcabe7a66d13fb7be",
+    "title": "Dojang Contracts"
+   },
+   "https://docs.giwa.io/giwa-chain/en/giwa-ecosystem/dojang/verified-address": {
+    "hash": "2e115adf1b554a530e3530415a8a03281f4acc8ab70f9dfacf697414bbc4c10d",
+    "title": "Verified Address"
+   },
+   "https://docs.giwa.io/giwa-chain/en/giwa-ecosystem/giwa-toolkit": {
+    "hash": "06e6969bbc6782828486bca9cf6968948938fee4d154755bf8d3ad209b87432a",
+    "title": "Giwa Toolkit"
+   },
+   "https://docs.giwa.io/giwa-chain/en/giwa-ecosystem/up-id": {
+    "hash": "ad441f16bf59fb38e142e8e6b76debbd4164908aa52da27a20267caeb0a510f2",
+    "title": "Upbit Web3 Names (up.id)"
+   },
+   "https://docs.giwa.io/giwa-chain/en/giwa-ecosystem/upbit-oracle": {
+    "hash": "5b5512ce3dbafb146ce75c2befe307bc54c05929c4d7d70e8c258bcc890ebdb5",
+    "title": "Upbit Oracle"
+   },
+   "https://docs.giwa.io/giwa-chain/en/introduction/faq": {
+    "hash": "3aacc3d21145c57d614f91d9c85a232147bae20ad6ca466bd339c4180c0c0989",
+    "title": "Frequently Asked Questions"
+   },
+   "https://docs.giwa.io/giwa-chain/en/introduction/try-giwa": {
+    "hash": "55526eb844a1888f36cb5de3c8344c104c0713ac2a538bddcabd76f21ade1783",
+    "title": "Try GIWA!"
+   },
+   "https://docs.giwa.io/giwa-chain/en/network-information/contracts": {
+    "hash": "db31bbfcba31b2357fd6a36d9464fe0b556bc08913f86eeb4651642223732ad2",
+    "title": "GIWA Contracts"
+   },
+   "https://docs.giwa.io/giwa-chain/en/network-information/diffs-ethereum-giwa": {
+    "hash": "71165ac853d759989692210ea6fecfc8e419ae8173a29031760e6a83435a3b03",
+    "title": "Differences between Ethereum and GIWA"
+   },
+   "https://docs.giwa.io/giwa-chain/en/network-information/flashblocks": {
+    "hash": "552a6abcb6e82a50d0cb7fffaa409bc92810f1be39af548c0be507997866cd55",
+    "title": "Flashblocks"
+   },
+   "https://docs.giwa.io/giwa-chain/en/network-information/transaction-fees": {
+    "hash": "4a7f1f705ae9c997cefd434f31b5473dadd8857964c37faa8595628817c938a8",
+    "title": "Transaction Fees"
+   },
+   "https://docs.giwa.io/giwa-chain/en/node-operators/get-started": {
+    "hash": "669f4673969fce491cd2d48851372479a233dd0cedea4676f6d0bf5b459521ea",
+    "title": "Get Started"
+   },
+   "https://docs.giwa.io/giwa-chain/en/node-operators/snapshots": {
+    "hash": "b76e04e65238587c28375608fbcede97ed1f91c3be1b86ec3bccce108d67d05b",
+    "title": "Snapshots"
+   },
+   "https://docs.giwa.io/giwa-chain/en/security/bug-bounty": {
+    "hash": "97a4f93ed5fb93a24032d07299ec63f0edc9d0240efdfedeb36226b81cf7fabf",
+    "title": "Bug Bounty \ud504\ub85c\uadf8\ub7a8"
+   },
+   "https://docs.giwa.io/giwa-chain/en/security/security-council": {
+    "hash": "9af0ceaecf074e9502a028c3134445b5db1a70cfa92d7578f8c9440d69f21051",
+    "title": "Security Council"
+   },
+   "https://docs.giwa.io/giwa-chain/en/terms-and-policies/open-source-license": {
+    "hash": "c932c9a8e3f600cdbc8b48653f0aee5803b2a1f2f3988d7bb604899b96e80284",
+    "title": "Open Source License"
+   },
+   "https://docs.giwa.io/giwa-chain/en/terms-and-policies/privacy-policy": {
+    "hash": "cc0303957e291f2da56c5976539a2aa2a6c68a56a6c2f656f64d718e9d0139b4",
+    "title": "Dunamu Inc. GIWA Layer 2 Testnet Service Privacy Policy"
+   },
+   "https://docs.giwa.io/giwa-chain/en/terms-and-policies/privacy-policy-v1.0": {
+    "hash": "0e5408d389869093554420c46dc56e3077fd99aaefd77b0e738990f674aa3cda",
+    "title": "(V1.0)Privacy Policy"
+   },
+   "https://docs.giwa.io/giwa-chain/en/terms-and-policies/privacy-policy-v1.1": {
+    "hash": "827bbc074d9204834e47c1d52469f73ebea8fe77fb9b9f5167c740e2fa30ecec",
+    "title": "(V1.1)Privacy Policy"
+   },
+   "https://docs.giwa.io/giwa-chain/en/terms-and-policies/privacy-policy-v1.2": {
+    "hash": "1159e8ab08fb1a8f60e441c162dd6634d4f0defceb5484e55e4cc23b07db17fa",
+    "title": "(V1.2)Privacy Policy"
+   },
+   "https://docs.giwa.io/giwa-chain/en/terms-and-policies/testnet-terms-of-use": {
+    "hash": "f08c8c27bbf68498d28dc844c345bfcdf75e3503173653ca2b6d18c4233cbbdc",
+    "title": "Testnet Terms of Use"
+   },
+   "https://docs.giwa.io/giwa-chain/en/tools/block-explorers": {
+    "hash": "ce77ca241320a6e4a0364cb0dfebd85f17f037ec85296a0569e36450d14c0c72",
+    "title": "Block Explorers"
+   },
+   "https://docs.giwa.io/giwa-chain/en/tools/bridges": {
+    "hash": "400cf6af869fd0100b6e626013332f433d2bdeeab395987dd980a49e69f4f30d",
+    "title": "Bridges"
+   },
+   "https://docs.giwa.io/giwa-chain/en/tools/cross-chain": {
+    "hash": "063948b11f3dfaea9cffa45576b647a09b231fdf88d9e07eb69f18312e9139f3",
+    "title": "Cross Chain"
+   },
+   "https://docs.giwa.io/giwa-chain/en/tools/node-providers": {
+    "hash": "e7001b25e9c78dd29bb9f2f3ba2e0145f70c00fcae7c6e150e744eddd0bed8a9",
+    "title": "Node Providers"
+   },
+   "https://docs.giwa.io/giwa-chain/en/tools/oracles": {
+    "hash": "cd9bdd1ee591844bc01630a8e57c407bfaf7430503f9a171914ab8a094aa415a",
+    "title": "Oracles"
+   }
+  }
+ },
+ "docs_announced": true,
+ "fail_streaks": {
+  "docs": 0,
+  "github": 0
+ },
+ "github": {
+  "repos": {
+   ".github": {
+    "branches": {
+     "main": "a858dd2e8af2ae6fb5f06ae46eabb5431f7a8477"
+    },
+    "pushed_at": "2025-09-04T17:36:12Z",
+    "releases": [],
+    "tags": []
+   },
+   "PoWFaucet": {
+    "branches": {
+     "master": "4cbae63d7a92310e32311fadc091a06d322c6143"
+    },
+    "pushed_at": "2025-09-08T18:19:44Z",
+    "releases": [],
+    "tags": []
+   },
+   "chain-operations": {
+    "branches": {
+     "main": "f48f16470d285841aa4a6d020d562980eb06ee6f"
+    },
+    "pushed_at": "2026-11-30T08:05:42Z",
+    "releases": [],
+    "tags": []
+   },
+   "chains": {
+    "branches": {
+     "add-giwa-testnet-and-mainnet": "2214abe657b2458d23fd0ce31393712a494190c8",
+     "master": "1df177cd9f9ba9a3e4d72abbb1a77ee17426b862"
+    },
+    "pushed_at": "2025-09-28T15:20:38Z",
+    "releases": [],
+    "tags": []
+   },
+   "dojang": {
+    "branches": {
+     "fix/dojangscroll-refuid-root-lookup": "a60a199590d12d78b2756cbf404dc5008a46ec15",
+     "issues/11": "96e2a2085122babf05e8784f8debad290105c331",
+     "issues/13": "57c6c8a6b3673d6403d48fe31ff56f64c4e13fb2",
+     "issues/15": "ec4d32387052b77ae3cfbc7daba8d0b0b3a443b5",
+     "issues/17": "1499a96431d8f228aa8ad2cfbac5f9654846d00f",
+     "issues/19": "acfba01db84e0c76d4f80057bca60d56c2bcd417",
+     "issues/21": "f8beeb2d57589a8c53fb11de0ff7dbdfe81d3dc1",
+     "issues/23-GIO-5": "1f431299ae9cfdd16ed5abd55e6177d0a6f84ad2",
+     "issues/25-GIO-6": "26253bc66c48518e7923329be0537d31c648890b",
+     "issues/28-GIO-25": "789597d34ce6b990af8c4d51b586c147baf421a6",
+     "issues/30-GIO-26": "108d9f7f1c96d9dffdd0cde082007e18ce35363f",
+     "issues/34-GIO-39": "020e1d8d1632ff2764fed33a5499f91800ac8574",
+     "issues/40": "16f5daec8864cf42df5ec9ec8aa3835973a01c37",
+     "issues/42": "17463d5c894f9a40d53bdbbb6c8da40b652068ec",
+     "issues/46": "73a42963e9da4962415f69a46870e88232ccf4ab",
+     "issues/48": "2ca2f88fd881dd26b7f28f0d52ac68a4d48e9440",
+     "issues/5": "91f4e9d92298dbff267f15eeeb53afb953b25c10",
+     "issues/6": "be7575261a5a7588a82d450d0a13e1c11f8a21f4",
+     "issues/8": "a2ad4de5bb175d6c8af8c2986adc2102fee96d32",
+     "main": "c3abb90b0b6965e54b075e86deecce767adc167c"
+    },
+    "pushed_at": "2026-10-23T05:31:22Z",
+    "releases": [
+     245368903,
+     260985042,
+     265032942,
+     266326145
+    ],
+    "tags": [
+     "v0.5.0",
+     "v0.4.0",
+     "v0.3.0",
+     "v0.1.0"
+    ]
+   },
+   "node": {
+    "branches": {
+     "feature/docker-base-images-upgrade": "074c2c95ceb22ddc34e5072a5a51e89aec001bb8",
+     "feature/op-reth": "c9a1b1a8f00cd17f763a4d3da334ae9bc72e0dd7",
+     "issues/15": "aaff05e11f7bcdf9b53de0ebfbcc889ed9ecd8c3",
+     "issues/17": "da4b1a2bb002059b6659fad7527e90437cd157c5",
+     "issues/19": "9887b7ab4603a6a1b66fc472dc6be50ef3d7dc69",
+     "issues/23": "5f95c6183055f9a556231c06cf76c999d50660e6",
+     "issues/25": "5a90665366b79c47fe96f4a705029b297f68fc03",
+     "issues/27-GIO-7": "be8e684dcdb3307749e2912416a8c5b90ff20e04",
+     "issues/32-GIO-42": "2ff6b966660de6a3d579971e0bc3092bd4dd45f8",
+     "issues/34-GIO-43": "a9b6dd6ed1b8f6f959c16e42e09335818e470872",
+     "issues/36-GIO-45": "bea1278ac43413f3d05b1d9b0cd0bffca7c14c70",
+     "issues/38-GIO-47": "70c9e8de8c15e3f6be401015fa8a247d9d5fb7c7",
+     "issues/52": "9118b198e9b52572bbf9da1850afb344b064969b",
+     "issues/57": "b4792b4a9f11b77c9bb0f241654da06518f480f8",
+     "issues/59": "bfd8490f10f401a604a240470f23a632aa62dfaf",
+     "issues/64": "d38b76f5e8256b87f449c0cde1374987e0b6c38d",
+     "main": "09284021c307e88c52995375d0f2973cd23b72e5"
+    },
+    "pushed_at": "2026-11-12T11:32:19Z",
+    "releases": [
+     254013965,
+     268566948,
+     271023528,
+     271689304,
+     272092444,
+     297302867,
+     313858986,
+     347397675,
+     350021059,
+     411479494,
+     432291727,
+     436342002,
+     442856828
+    ],
+    "tags": [
+     "v0.7.2",
+     "v0.7.1",
+     "v0.7.0",
+     "v0.6.1",
+     "v0.6.0",
+     "v0.5.1",
+     "v0.5.0",
+     "v0.4.0",
+     "v0.3.2",
+     "v0.3.1",
+     "v0.3.0",
+     "v0.2.1",
+     "v0.2.0",
+     "v0.1.0"
+    ]
+   },
+   "rundler": {
+    "branches": {
+     "fix-default-min-unstake-delay": "a579095c5c7bdc146cbce6233bba95acab51be3d",
+     "main": "89931e925ae906feaeaab978c788283d3a5afa63"
+    },
+    "pushed_at": "2025-11-05T18:44:03Z",
+    "releases": [],
+    "tags": []
+   },
+   "superchain-ops": {
+    "branches": {
+     "giwa/sep-124-executed": "137338ffceab8d7872a464efd2e13c8676260a2a",
+     "giwa/sep-124-u20-giwa-sepolia": "e36fc6367d9c9d6de5d91b2360a48e08779b905b",
+     "giwa/sep-126-u21-giwa-sepolia": "a9105bc4570171825304d1866c9fdd8cfbec8e29",
+     "main": "5164e357af9f6795b9b4ac94cc8a4a6b0def601e"
+    },
+    "pushed_at": "2026-12-09T09:47:51Z",
+    "releases": [],
+    "tags": []
+   },
+   "superchain-registry": {
+    "branches": {
+     "add-giwa-sepolia": "23f504bcde086d0420bdba3a10324707a0ac96cc",
+     "main": "cf854b99989ff3e78f01c44f2296791d7b400356"
+    },
+    "pushed_at": "2026-10-12T10:19:16Z",
+    "releases": [],
+    "tags": []
+   },
+   "viem": {
+    "branches": {
+     "feat/add-giwa-testnet": "39836884f4839b8d324d77a7c279b759fd7fca14",
+     "feat/support-preconf-for-giwa-testnet": "143a70c8638197efdf4a19ce2001c82564af5220",
+     "main": "684f28f8937041055f04c1f81bf156f90d426a80"
+    },
+    "pushed_at": "2025-12-09T02:41:39Z",
+    "releases": [],
+    "tags": []
+   }
+  }
+ },
+ "initialized": {
+  "docs": true,
+  "github": true
+ },
+ "last_heartbeat": 1796841301.520278,
+ "last_run": "2026-12-09",
+ "started_announced": true
+}
