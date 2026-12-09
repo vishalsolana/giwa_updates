@@ -647,6 +647,9 @@ def check_docs(state, first_run):
 # Main
 # --------------------------------------------------------------------------
 def main():
+    if os.environ.get("GITHUB_ACTIONS") and not (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID):
+        log("TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID secrets are not set yet - skipping. See README.md.")
+        return 1
     if "--test" in sys.argv:
         send_telegram("✅ <b>GIWA monitor test</b>\nTelegram is connected correctly.")
         return 0
