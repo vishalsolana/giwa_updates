@@ -4,7 +4,7 @@ Checks for changes every ~5 minutes and posts a short summary to a Telegram grou
 
 | Source | What triggers an alert |
 |---|---|
-| GitHub org [`giwa-io`](https://github.com/giwa-io) | new repo, new commits on the main branch (with commit list + files changed), new branch, new tag, new release (with release notes), repo removed |
+| GitHub org [`giwa-io`](https://github.com/giwa-io) | new repo, new commits on **any branch** (with commit list + files changed), new branch, new tag, new release (with release notes), repo removed |
 | Docs [`docs.giwa.io/giwa-chain/en`](https://docs.giwa.io/giwa-chain/en) | new page, removed page, edited page (with sections changed + added/removed lines) |
 
 Any alert that mentions **mainnet** is marked 🔥 **MAINNET-RELATED** so it stands out.

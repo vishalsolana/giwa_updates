@@ -45,6 +45,8 @@ HEARTBEAT_DAYS = float(os.environ.get("HEARTBEAT_DAYS", "7"))
 # Alert when the docs site has failed this many runs in a row.
 DOCS_FAIL_ALERT_AFTER = int(os.environ.get("DOCS_FAIL_ALERT_AFTER", "6"))
 MAX_DOC_PAGES = int(os.environ.get("MAX_DOC_PAGES", "500"))
+# Stop the docs scan after this many seconds so a slow site never blocks the run.
+DOCS_TIME_BUDGET = float(os.environ.get("DOCS_TIME_BUDGET", "180"))
 
 USER_AGENT = "giwa-updates-monitor/1.0"
 TIMEOUT = 30
@@ -64,14 +66,14 @@ class HttpError(Exception):
         self.body = body
 
 
-def http_get(url, headers=None, retries=2):
+def http_get(url, headers=None, retries=2, timeout=TIMEOUT):
     h = {"User-Agent": USER_AGENT}
     h.update(headers or {})
     last = None
     for attempt in range(retries + 1):
         try:
             req = urllib.request.Request(url, headers=h)
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.status, r.headers.get("Content-Type", ""), r.read()
         except urllib.error.HTTPError as e:
             if e.code in (404, 410, 401, 403, 409, 422):
@@ -321,20 +323,20 @@ def check_github(state, first_run):
                     continue
                 url_branch = f"{r['html_url']}/tree/{urllib.parse.quote(br)}"
                 if old_sha is None:
-                    try:
-                        cm = gh(f"/repos/{org}/{name}/commits/{sha}")
-                        last_msg = cm["commit"]["message"].splitlines()[0]
-                    except Exception:
-                        last_msg = ""
-                    hot = is_hot(br, last_msg)
+                    # New branch: show the commits it has on top of the default branch.
+                    base = old_br.get(default) or branches.get(default)
+                    if base and base != sha:
+                        summary, hot_text, cmp_url = summarize_compare(org, name, base, sha)
+                    else:
+                        summary, hot_text, cmp_url = [f"Points at <code>{sha[:7]}</code>"], "", None
                     msgs.append("\n".join([
-                        header("🌿", f"New branch in {org}/{name}: {br}", hot),
+                        header("🌿", f"New branch in {org}/{name}: {br}", is_hot(br, hot_text)),
                         "",
-                        f"Latest commit: <code>{sha[:7]}</code> {esc(short(last_msg, 140))}",
+                        *summary,
                         "",
-                        link(url_branch, "Open branch"),
+                        link(cmp_url or url_branch, "View changes"),
                     ]))
-                elif br == default or is_hot(br):
+                else:
                     summary, hot_text, cmp_url = summarize_compare(org, name, old_sha, sha)
                     hot = is_hot(br, hot_text)
                     msgs.append("\n".join([
@@ -446,7 +448,7 @@ def sitemap_urls():
             return
         visited.add(url)
         try:
-            _, _, body = http_get(url, retries=1)
+            _, _, body = http_get(url, retries=1, timeout=15)
             root = ET.fromstring(body)
         except Exception as e:
             log(f"sitemap {url}: {e}")
@@ -474,39 +476,48 @@ def sitemap_urls():
 def fetch_page(url):
     """Return (text, links). Prefer the GitBook markdown export (<url>.md)."""
     try:
-        status, ctype, body = http_get(url + ".md", retries=1)
+        status, ctype, body = http_get(url + ".md", retries=0, timeout=15)
         text = body.decode("utf-8", "replace")
         if status == 200 and "html" not in ctype.lower() and not text.lstrip().lower().startswith(("<!doctype", "<html")):
             links = re.findall(r"\]\((https?://[^)\s]+|/[^)\s]*)\)", text)
             return normalize(text), links
     except Exception:
         pass
-    _, _, body = http_get(url)
+    _, _, body = http_get(url, retries=1, timeout=15)
     p = TextExtractor()
     p.feed(body.decode("utf-8", "replace"))
     return normalize("".join(p.out)), p.links
 
 
+_deadline = [0.0]
+
+
 def crawl():
-    """Discover pages via sitemap, falling back to following links."""
+    """Discover pages via sitemap, falling back to following links.
+
+    Returns (pages, errors, complete). complete=False means the page list may be
+    partial (link crawl or time budget hit), so removals must not be reported.
+    """
+    _deadline[0] = time.time() + DOCS_TIME_BUDGET
     urls = sitemap_urls()
     pages, errors = {}, {}
     if urls:
         log(f"Docs: sitemap lists {len(urls)} pages")
         urls.add(DOCS_ROOT)
-        with ThreadPoolExecutor(8) as ex:
-            for u, res in zip(urls, ex.map(lambda u: _safe_fetch(u), urls)):
+        with ThreadPoolExecutor(4) as ex:
+            for u, res in zip(urls, ex.map(_safe_fetch, urls)):
                 if isinstance(res, Exception):
                     errors[u] = res
                 else:
                     pages[u] = res[0]
-        return pages, errors, True
+        timed_out = any(isinstance(e, TimeoutError) for e in errors.values())
+        return pages, errors, not timed_out
 
     log("Docs: no sitemap, crawling links")
     queue, seen = [DOCS_ROOT], {DOCS_ROOT}
-    while queue and len(pages) < MAX_DOC_PAGES:
-        batch, queue = queue[:8], queue[8:]
-        with ThreadPoolExecutor(8) as ex:
+    while queue and len(pages) < MAX_DOC_PAGES and time.time() < _deadline[0]:
+        batch, queue = queue[:4], queue[4:]
+        with ThreadPoolExecutor(4) as ex:
             results = list(ex.map(_safe_fetch, batch))
         for u, res in zip(batch, results):
             if isinstance(res, Exception):
@@ -525,6 +536,8 @@ def crawl():
 
 
 def _safe_fetch(u):
+    if time.time() > _deadline[0]:
+        return TimeoutError("docs time budget used up")
     try:
         return fetch_page(u)
     except Exception as e:
@@ -628,7 +641,9 @@ def check_docs(state, first_run):
             f.write(text)
 
     # Removed pages: only trust a full sitemap listing, and never on a page that merely errored.
-    if from_sitemap:
+    if not from_sitemap:
+        log("Docs: page list incomplete this run; not checking for removed pages")
+    else:
         for url in list(known):
             if url not in pages and url not in errors:
                 if not first_run:
@@ -656,47 +671,63 @@ def main():
 
     state = load_state()
     init = state.setdefault("initialized", {})
-    all_msgs, failures = [], []
+    fails = state.setdefault("fail_streaks", {})
+    failures = []
 
+    # GitHub and docs are handled one after the other, and each one's alerts are
+    # sent and its state saved right away, so a slow docs site can never hold
+    # back (or lose) GitHub alerts.
     for key, fn in (("github", check_github), ("docs", check_docs)):
         first = not init.get(key)
         backup = json.loads(json.dumps(state.get(key, {})))
         try:
             msgs = fn(state, first)
-            all_msgs += msgs
             if first and (state.get(key, {}).get("repos") or state.get(key, {}).get("pages")):
                 init[key] = True
+            if fails.get(key, 0) >= 3:
+                msgs.append(f"✅ {key} check is working again")
+            fails[key] = 0
         except Exception as e:
             log(f"{key} check failed: {e!r}")
             state[key] = backup  # discard partial progress so nothing is skipped
             failures.append(key)
+            fails[key] = fails.get(key, 0) + 1
+            msgs = []
+            if fails[key] == 3:
+                msgs.append(f"⚠️ <b>GIWA monitor: {key} check failing</b>\n\n"
+                            f"Failed 3 runs in a row. Last error:\n<code>{esc(short(repr(e), 300))}</code>")
+
+        if key == "github" and not state.get("started_announced") and init.get("github"):
+            n_pages = len(state.get("docs", {}).get("pages", {}))
+            msgs.insert(0, "\n".join([
+                "✅ <b>GIWA update monitor is live</b>",
+                "",
+                f"Watching {len(state['github']['repos'])} repos (all branches) in "
+                f"{link('https://github.com/' + GITHUB_ORG, GITHUB_ORG)}",
+                f"Watching {link(DOCS_ROOT, 'GIWA docs')}",
+                "",
+                "You'll get a message whenever something changes. "
+                f"Alerts mentioning <i>{esc(', '.join(HOT_KEYWORDS))}</i> are marked 🔥.",
+            ]))
+            state["started_announced"] = True
+            state["last_heartbeat"] = time.time()
+        if key == "docs" and init.get("docs") and not state.get("docs_announced"):
+            msgs.insert(0, f"📚 Docs baseline saved: watching {len(state['docs']['pages'])} pages on {link(DOCS_ROOT, 'GIWA docs')}")
+            state["docs_announced"] = True
+
+        # Send first; only persist state if sending worked, so nothing is lost.
+        send_messages(msgs)
+        state["last_run"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        save_state(state)
 
     now = time.time()
-    if not state.get("started_announced") and init.get("github") and init.get("docs"):
-        n_repos = len(state["github"]["repos"])
-        n_pages = len(state["docs"]["pages"])
-        all_msgs.insert(0, "\n".join([
-            "✅ <b>GIWA update monitor is live</b>",
-            "",
-            f"Watching {n_repos} repos in {link('https://github.com/' + GITHUB_ORG, GITHUB_ORG)}",
-            f"Watching {n_pages} pages on {link(DOCS_ROOT, 'GIWA docs')}",
-            "",
-            "You'll get a message whenever something changes. "
-            f"Alerts mentioning <i>{esc(', '.join(HOT_KEYWORDS))}</i> are marked 🔥.",
-        ]))
-        state["started_announced"] = True
+    if HEARTBEAT_DAYS and state.get("started_announced") and now - state.get("last_heartbeat", 0) > HEARTBEAT_DAYS * 86400:
+        send_messages([f"🟢 GIWA monitor still running · "
+                       f"{len(state.get('github', {}).get('repos', {}))} repos, "
+                       f"{len(state.get('docs', {}).get('pages', {}))} docs pages watched"])
         state["last_heartbeat"] = now
-    elif HEARTBEAT_DAYS and state.get("started_announced") and now - state.get("last_heartbeat", 0) > HEARTBEAT_DAYS * 86400:
-        all_msgs.append(f"🟢 GIWA monitor still running · "
-                        f"{len(state.get('github', {}).get('repos', {}))} repos, "
-                        f"{len(state.get('docs', {}).get('pages', {}))} docs pages watched")
-        state["last_heartbeat"] = now
-
-    # Send first; only persist state if sending worked, so nothing is lost.
-    send_messages(all_msgs)
-    state["last_run"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    save_state(state)
-    log(f"Done: {len(all_msgs)} message(s) sent. Failed checks: {failures or 'none'}")
+        save_state(state)
+    log(f"Done. Failed checks: {failures or 'none'}")
     return 0
 
 
