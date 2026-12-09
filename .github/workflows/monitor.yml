@@ -1,4 +1,4 @@
-# Checks GIWA GitHub org + docs for changes and posts them to Telegram.
+# GIWA update monitor: checks the giwa-io GitHub org + docs and posts changes to Telegram.
 name: GIWA update monitor
 
 on:
