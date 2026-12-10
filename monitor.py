@@ -203,9 +203,42 @@ def is_hot(*texts):
     return any(k in blob for k in HOT_KEYWORDS)
 
 
-def header(emoji, title, hot):
-    prefix = "🔥 <b>MAINNET-RELATED</b>\n" if hot else ""
-    return f"{prefix}{emoji} <b>{esc(title)}</b>"
+def fmt_time(iso=None):
+    """'2026-12-10T09:12:00Z' -> '10 Dec 2026, 09:12 UTC' (now if missing)."""
+    try:
+        dt = datetime.fromisoformat(iso.replace("Z", "+00:00")) if iso else datetime.now(timezone.utc)
+    except (ValueError, AttributeError):
+        dt = datetime.now(timezone.utc)
+    return dt.astimezone(timezone.utc).strftime("%-d %b %Y, %H:%M UTC")
+
+
+def card(source, title, subject_url, summary=(), when=None, source_url=None, hot=False, kind="NEW UPDATE"):
+    """One alert in the channel's standard layout:
+
+    🔵 NEW UPDATE · GitHub
+
+    New commits in giwa-io/node
+    github.com/giwa-io/node
+
+    (short summary)
+
+    🕒 10 Dec 2026, 09:12 UTC
+    🔗 View source
+    """
+    badge = "🔥 <b>MAINNET SIGNAL</b>" if hot else f"🔵 <b>{esc(kind)}</b>"
+    label = re.sub(r"^https?://", "", subject_url or "").rstrip("/")
+    lines = [f"{badge} · {esc(source)}", "", f"<b>{esc(title)}</b>"]
+    if subject_url:
+        lines.append(f'<i>{link(subject_url, label)}</i>')
+    summary = [l for l in summary]
+    while summary and not summary[-1].strip():
+        summary.pop()
+    if summary:
+        lines += [""] + summary
+    lines += ["", f"🕒 {fmt_time(when)}"]
+    if source_url:
+        lines.append(f"🔗 {link(source_url, 'View source')}")
+    return "\n".join(lines)
 
 
 def short(s, n=160):
@@ -251,34 +284,28 @@ def summarize_compare(org, repo, old, new):
         c = gh(f"/repos/{org}/{repo}/compare/{old}...{new}")
     except Exception as e:
         log(f"compare failed for {repo}: {e}")
-        return [f"History rewritten / force-pushed (now at <code>{new[:7]}</code>)"], "", None
+        return [f"History rewritten / force-pushed (now at <code>{new[:7]}</code>)"], "", None, None
     commits = c.get("commits", [])
     files = c.get("files", []) or []
     total = c.get("total_commits", len(commits))
     adds = sum(f.get("additions", 0) for f in files)
     dels = sum(f.get("deletions", 0) for f in files)
-    lines.append(f"<b>{total}</b> new commit(s) · {len(files)} file(s) · <code>+{adds} −{dels}</code>")
-    lines.append("")
-    lines.append("<b>Commits:</b>")
-    for cm in commits[-10:][::-1]:
+    for cm in commits[-5:][::-1]:
         msg = cm["commit"]["message"]
-        hot_text.append(msg)
         author = (cm.get("author") or {}).get("login") or cm["commit"]["author"]["name"]
-        lines.append(f"• {link(cm['html_url'], cm['sha'][:7])} {esc(short(msg.splitlines()[0], 120))} — <i>{esc(author)}</i>")
-    if total > 10:
-        lines.append(f"  …and {total - 10} more")
+        lines.append(f"• {esc(short(msg.splitlines()[0], 100))} — <i>{esc(author)}</i>")
+    if total > 5:
+        lines.append(f"• …and {total - 5} more commit(s)")
+    hot_text += [cm["commit"]["message"] for cm in commits]
+    for f in files:
+        hot_text.append(f["filename"])
+        hot_text.append(f.get("patch", "") or "")
     if files:
-        lines.append("")
-        lines.append("<b>Files changed:</b>")
-        icon = {"added": "🆕", "removed": "🗑", "renamed": "↪️", "modified": "✏️"}
-        for f in files[:15]:
-            hot_text.append(f["filename"])
-            hot_text.append(f.get("patch", "") or "")
-            lines.append(f"{icon.get(f.get('status'), '✏️')} <code>{esc(f['filename'])}</code> (+{f.get('additions', 0)} −{f.get('deletions', 0)})")
-        if len(files) > 15:
-            lines.append(f"  …and {len(files) - 15} more files")
-            hot_text.extend(f["filename"] for f in files[15:])
-    return lines, "\n".join(hot_text), c.get("html_url")
+        names = ", ".join(f"<code>{esc(f['filename'].rsplit('/', 1)[-1])}</code>" for f in files[:3])
+        more = f" +{len(files) - 3} more" if len(files) > 3 else ""
+        lines.append(f"📁 {len(files)} file(s) · <code>+{adds} −{dels}</code> · {names}{more}")
+    when = commits[-1]["commit"]["committer"]["date"] if commits else None
+    return lines, "\n".join(hot_text), c.get("html_url"), when
 
 
 def check_github(state, first_run):
@@ -304,14 +331,10 @@ def check_github(state, first_run):
         if is_new_repo:
             if not first_run:
                 hot = is_hot(name, r.get("description"))
-                msgs.append("\n".join([
-                    header("🆕", f"New GitHub repo: {org}/{name}", hot),
-                    "",
-                    esc(r.get("description") or "(no description)"),
-                    f"Language: {esc(r.get('language') or '-')}" + (" · fork" if r.get("fork") else ""),
-                    "",
-                    link(r["html_url"], "Open repo"),
-                ]))
+                msgs.append(card(
+                    "GitHub", f"New repo {name}", r["html_url"],
+                    [esc(short(r.get("description") or "(no description)", 200))],
+                    r.get("created_at"), r["html_url"], hot))
 
         # ---- Releases (checked every run; edits don't change pushed_at) ----
         try:
@@ -329,17 +352,16 @@ def check_github(state, first_run):
             body = rel.get("body") or ""
             hot = is_hot(rel.get("name"), rel.get("tag_name"), body)
             kind = "Pre-release" if rel.get("prerelease") else "Release"
-            notes = body.strip()
-            if len(notes) > 1500:
-                notes = notes[:1500] + "\n…"
-            msgs.append("\n".join([
-                header("🚀", f"New {kind}: {org}/{name} {rel.get('tag_name')}", hot),
-                esc(rel.get("name") or ""),
-                "",
-                f"<b>Release notes:</b>\n{esc(notes) if notes else '(none)'}",
-                "",
-                link(rel["html_url"], "Open release"),
-            ]))
+            notes = [l.strip() for l in body.splitlines() if l.strip() and not l.lstrip().startswith(("<!--", "**Full Changelog"))]
+            notes = [re.sub(r"^[*-]\s+", "• ", re.sub(r"^#+\s*", "", l)).replace("**", "") for l in notes]
+            summary = [esc(short(l, 140)) for l in notes[:6]]
+            if len(notes) > 6:
+                summary.append("…")
+            if rel.get("name") and rel.get("name") != rel.get("tag_name"):
+                summary.insert(0, f"<i>{esc(rel['name'])}</i>")
+            msgs.append(card(
+                "GitHub", f"{kind} {rel.get('tag_name')}", r["html_url"], summary,
+                rel.get("published_at") or rel.get("created_at"), rel["html_url"], hot))
         rs["releases"] = rs["releases"][-200:]
 
         if r.get("pushed_at") == rs.get("pushed_at") and not is_new_repo:
@@ -364,29 +386,21 @@ def check_github(state, first_run):
                     # New branch: show the commits it has on top of the default branch.
                     base = old_br.get(default) or branches.get(default)
                     if base and base != sha:
-                        summary, hot_text, cmp_url = summarize_compare(org, name, base, sha)
+                        summary, hot_text, cmp_url, when = summarize_compare(org, name, base, sha)
                     else:
-                        summary, hot_text, cmp_url = [f"Points at <code>{sha[:7]}</code>"], "", None
-                    msgs.append("\n".join([
-                        header("🌿", f"New branch in {org}/{name}: {br}", is_hot(br, hot_text)),
-                        "",
-                        *summary,
-                        "",
-                        link(cmp_url or url_branch, "View changes"),
-                    ]))
+                        summary, hot_text, cmp_url, when = [], "", None, None
+                    msgs.append(card(
+                        "GitHub", f"New branch {br}", r["html_url"], summary,
+                        when, cmp_url or url_branch, is_hot(br, hot_text)))
                 else:
-                    summary, hot_text, cmp_url = summarize_compare(org, name, old_sha, sha)
-                    hot = is_hot(br, hot_text)
-                    msgs.append("\n".join([
-                        header("📝", f"New commits: {org}/{name} ({br})", hot),
-                        "",
-                        *summary,
-                        "",
-                        link(cmp_url or url_branch, "View full diff"),
-                    ]))
+                    summary, hot_text, cmp_url, when = summarize_compare(org, name, old_sha, sha)
+                    title = f"New commits in {org}/{name}" + ("" if br == default else f" ({br})")
+                    msgs.append(card(
+                        "GitHub", title, r["html_url"], summary,
+                        when, cmp_url or url_branch, is_hot(br, hot_text)))
             for br in old_br:
                 if br not in branches and not first_run:
-                    msgs.append(header("✂️", f"Branch deleted in {org}/{name}: {br}", is_hot(br)))
+                    msgs.append(card("GitHub", f"Branch deleted {br}", r["html_url"], hot=is_hot(br)))
         rs["branches"] = branches
 
         # ---- Tags ----
@@ -399,17 +413,16 @@ def check_github(state, first_run):
         if not first_run and not is_new_repo:
             for t in tags:
                 if t not in old_tags and t not in release_tags:
-                    msgs.append("\n".join([
-                        header("🏷", f"New tag: {org}/{name} {t}", is_hot(t)),
-                        "",
-                        link(f"{r['html_url']}/releases/tag/{urllib.parse.quote(t)}", "Open tag"),
-                    ]))
+                    msgs.append(card(
+                        "GitHub", f"New tag {t}", r["html_url"],
+                        source_url=f"{r['html_url']}/releases/tag/{urllib.parse.quote(t)}", hot=is_hot(t)))
         rs["tags"] = tags
 
     for name in list(old_repos):
         if name not in seen:
             if not first_run:
-                msgs.append(header("⚠️", f"Repo removed or made private: {org}/{name}", False))
+                msgs.append(card("GitHub", f"Repo removed or made private: {name}",
+                                 f"https://github.com/{org}/{name}", kind="ALERT"))
             del old_repos[name]
     log(f"GitHub: {len(repos)} repos checked, {len(msgs)} alert(s)")
     return msgs
@@ -608,21 +621,15 @@ def doc_diff_summary(old, new):
         s = section_for(j1)
         if s and s not in sections:
             sections.append(s)
-    lines = [f"<code>+{len(added)} −{len(removed)}</code> lines"]
+    lines = []
     if sections:
-        lines.append("Sections: " + ", ".join(f"<i>{esc(short(s, 60))}</i>" for s in sections[:6]))
-    if added:
-        lines.append("")
-        lines.append("<b>Added:</b>")
-        lines += [f"➕ {esc(short(l, 200))}" for l in added[:8]]
-        if len(added) > 8:
-            lines.append(f"  …and {len(added) - 8} more")
-    if removed:
-        lines.append("")
-        lines.append("<b>Removed:</b>")
-        lines += [f"➖ {esc(short(l, 200))}" for l in removed[:8]]
-        if len(removed) > 8:
-            lines.append(f"  …and {len(removed) - 8} more")
+        lines.append("Sections: " + ", ".join(f"<i>{esc(short(x, 50))}</i>" for x in sections[:4]))
+    lines += [f"➕ {esc(short(l, 140))}" for l in added[:4]]
+    if len(added) > 4:
+        lines.append(f"➕ …and {len(added) - 4} more line(s)")
+    lines += [f"➖ {esc(short(l, 140))}" for l in removed[:4]]
+    if len(removed) > 4:
+        lines.append(f"➖ …and {len(removed) - 4} more line(s)")
     return lines, "\n".join(added + removed + sections)
 
 
@@ -652,24 +659,25 @@ def check_upstream(state, first_run):
             if repo_first or old == status:
                 continue
             if old is None:
-                emoji, what = "🔀", "New GIWA PR"
+                prefix, when = "PR", pr.get("created_at")
             elif status == "merged":
-                emoji, what = "✅", "GIWA PR merged"
+                prefix, when = "PR merged", pr.get("merged_at")
             elif status == "closed":
-                emoji, what = "❌", "GIWA PR closed"
+                prefix, when = "PR closed", pr.get("closed_at")
             else:
-                emoji, what = "🔁", "GIWA PR reopened"
-            body = short(pr.get("body") or "", 300)
+                prefix, when = "PR reopened", pr.get("updated_at")
             author = (pr.get("user") or {}).get("login", "")
-            msgs.append("\n".join([
-                header(emoji, f"{what} in {repo}", is_hot(pr.get("title"), pr.get("body"))),
-                "",
-                f"<b>#{pr['number']}: {esc(pr.get('title'))}</b>",
-                f"by <i>{esc(author)}</i>",
-                *([esc(body)] if body and old is None else []),
-                "",
-                link(pr["html_url"], "Open PR"),
-            ]))
+            summary = [f"#{pr['number']} by <i>{esc(author)}</i>"]
+            body = short(pr.get("body") or "", 200)
+            if body and old is None:
+                summary.append(esc(body))
+            source = {"ethereum-optimism/superchain-registry": "Superchain Registry",
+                      "ethereum-optimism/superchain-ops": "Superchain Ops",
+                      "ethereum-optimism/optimism": "Optimism",
+                      "ethereum-lists/chains": "Chain List"}.get(repo, repo)
+            msgs.append(card(
+                source, f"{prefix}: {pr.get('title')}", f"https://github.com/{repo}", summary,
+                when, pr["html_url"], is_hot(pr.get("title"), pr.get("body"))))
         seen["_init"] = True
     log(f"Upstream: {len(UPSTREAM_REPOS)} repos checked, {len(msgs)} alert(s)")
     return msgs
@@ -685,11 +693,11 @@ def check_docs(state, first_run):
         dstate["fail_streak"] = dstate.get("fail_streak", 0) + 1
         log(f"Docs: fetch failed ({dstate['fail_streak']} in a row): {list(errors.values())[:1]}")
         if dstate["fail_streak"] == DOCS_FAIL_ALERT_AFTER and not first_run:
-            msgs.append(header("⚠️", "Docs site unreachable", False) +
-                        f"\n\n{link(DOCS_ROOT, DOCS_ROOT)} has failed {DOCS_FAIL_ALERT_AFTER} checks in a row.")
+            msgs.append(card("Docs", "Docs site unreachable", DOCS_ROOT,
+                             [f"Failed {DOCS_FAIL_ALERT_AFTER} checks in a row."], kind="ALERT"))
         return msgs
     if dstate.get("fail_streak", 0) >= DOCS_FAIL_ALERT_AFTER and not first_run:
-        msgs.append(header("✅", "Docs site reachable again", False))
+        msgs.append(card("Docs", "Docs site reachable again", DOCS_ROOT, kind="OK"))
     dstate["fail_streak"] = 0
 
     os.makedirs(DOCS_SNAP_DIR, exist_ok=True)
@@ -702,13 +710,8 @@ def check_docs(state, first_run):
             if not first_run:
                 hot = is_hot(text)
                 preview = [l for l in text.splitlines() if l.strip() and not l.startswith("#")][:5]
-                msgs.append("\n".join([
-                    header("📄", f"New docs page: {title}", hot),
-                    "",
-                    *[esc(short(l, 200)) for l in preview],
-                    "",
-                    link(url, "Open page"),
-                ]))
+                msgs.append(card("Docs", f"New page: {title}", url,
+                                 [esc(short(l, 160)) for l in preview[:3]], None, url, hot))
         elif prev["hash"] != h:
             try:
                 with open(snap_path(url)) as f:
@@ -716,13 +719,7 @@ def check_docs(state, first_run):
             except FileNotFoundError:
                 old_text = ""
             summary, changed = doc_diff_summary(old_text, text)
-            msgs.append("\n".join([
-                header("✏️", f"Docs updated: {title}", is_hot(changed)),
-                "",
-                *summary,
-                "",
-                link(url, "Open page"),
-            ]))
+            msgs.append(card("Docs", f"Page updated: {title}", url, summary, None, url, is_hot(changed)))
         known[url] = {"hash": h, "title": title}
         with open(snap_path(url), "w") as f:
             f.write(text)
@@ -734,8 +731,7 @@ def check_docs(state, first_run):
         for url in list(known):
             if url not in pages and url not in errors:
                 if not first_run:
-                    msgs.append(header("🗑", f"Docs page removed: {known[url].get('title', url)}", False) +
-                                f"\n\n<code>{esc(url)}</code>")
+                    msgs.append(card("Docs", f"Page removed: {known[url].get('title', url)}", url))
                 del known[url]
                 try:
                     os.remove(snap_path(url))
