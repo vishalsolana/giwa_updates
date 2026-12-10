@@ -5,6 +5,7 @@ Checks for changes every ~5 minutes and posts a short summary to a Telegram grou
 | Source | What triggers an alert |
 |---|---|
 | GitHub org [`giwa-io`](https://github.com/giwa-io) | new repo, new commits on **any branch** (with commit list + files changed), new branch, new tag, new release (with release notes), repo removed |
+| Upstream repos (`ethereum-optimism/superchain-ops`, `superchain-registry`, `optimism`, `ethereum-lists/chains`) | new pull request mentioning **GIWA**, and when it is merged or closed |
 | Docs [`docs.giwa.io/giwa-chain/en`](https://docs.giwa.io/giwa-chain/en) | new page, removed page, edited page (with sections changed + added/removed lines) |
 
 Any alert that mentions **mainnet** is marked 🔥 **MAINNET-RELATED** so it stands out.
@@ -36,8 +37,38 @@ Go to **Actions → GIWA update monitor → Run workflow**, tick **"Only send a 
 
 Then run it once more without the tick. The first real run only records the current state. It sends a single "monitor is live" message instead of hundreds of alerts. From then on, you only get alerts for real changes.
 
+## Make it fast: trigger every minute (recommended)
+
+GitHub's own schedule is unreliable: runs set for "every 5 minutes" are often delayed by an hour or more. To get alerts within 1–2 minutes, have a free external cron service start the workflow every minute.
+
+**A. Create a GitHub token that can only start this workflow**
+1. Go to GitHub → profile picture → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. Fill in:
+   - Name: `giwa-monitor-trigger`
+   - Expiration: 1 year
+   - Repository access: **Only select repositories** → `giwa_updates`
+   - Permissions → Repository permissions → **Actions: Read and write** (nothing else)
+3. Click **Generate token** and copy it (`github_pat_...`).
+
+**B. Create the cron job at [cron-job.org](https://cron-job.org) (free)**
+1. Sign up, then click **Create cronjob**.
+2. Fill in:
+   - Title: `GIWA monitor`
+   - URL: `https://api.github.com/repos/vishalsolana/giwa_updates/actions/workflows/monitor.yml/dispatches`
+   - Execution schedule: **Every 1 minute**
+3. Open the **Advanced** tab:
+   - Request method: **POST**
+   - Headers (add three):
+     - `Authorization` = `Bearer github_pat_...` (your token)
+     - `Accept` = `application/vnd.github+json`
+     - `Content-Type` = `application/json`
+   - Request body: `{"ref":"claude/compassionate-mccarthy-rdej6u"}`
+4. Save, then click **Test run**. The response should be **204**, and a new run should appear in the Actions tab.
+
+The GitHub schedule stays on as a backup.
+
 ## Notes
-- **Speed:** every 5 minutes is the fastest GitHub's scheduler allows. When GitHub is busy, runs are sometimes delayed by 5–15 minutes.
+- **Speed:** with the external trigger above, about 1–2 minutes. With only GitHub's own schedule, anywhere from 5 minutes to over an hour.
 - **The schedule only runs on the repo's default branch.**
 - **Heartbeat:** a "🟢 still running" message is sent once a week, so you know the monitor hasn't died silently. Change this with `HEARTBEAT_DAYS` (0 turns it off).
 - **Docs down:** if the docs site fails 6 checks in a row (~30 min), you get a ⚠️ alert, and a ✅ alert when it's back.

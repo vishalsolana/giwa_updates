@@ -41,6 +41,12 @@ STATE_DIR = os.environ.get("STATE_DIR", os.path.join(os.path.dirname(os.path.abs
 # Words that mark an alert as high priority.
 HOT_KEYWORDS = [k.strip().lower() for k in os.environ.get("HOT_KEYWORDS", "mainnet").split(",") if k.strip()]
 # Send a "still alive" message this often (days). 0 disables it.
+# Other projects' repos where GIWA changes show up first (e.g. Optimism upgrade tasks).
+UPSTREAM_REPOS = [r.strip() for r in os.environ.get(
+    "UPSTREAM_REPOS",
+    "ethereum-optimism/superchain-ops,ethereum-optimism/superchain-registry,"
+    "ethereum-optimism/optimism,ethereum-lists/chains").split(",") if r.strip()]
+UPSTREAM_KEYWORD = os.environ.get("UPSTREAM_KEYWORD", "giwa").lower()
 HEARTBEAT_DAYS = float(os.environ.get("HEARTBEAT_DAYS", "7"))
 # Alert when the docs site has failed this many runs in a row.
 DOCS_FAIL_ALERT_AFTER = int(os.environ.get("DOCS_FAIL_ALERT_AFTER", "6"))
@@ -85,15 +91,40 @@ def http_get(url, headers=None, retries=2, timeout=TIMEOUT):
     raise last
 
 
-def gh(path, params=None):
+# ETags let GitHub answer "304 Not Modified", which costs no rate limit.
+# New ETags are only kept once the check that fetched them succeeded.
+ETAGS, PENDING_ETAGS = {}, {}
+
+
+def gh(path, params=None, conditional=False):
+    """GET from the GitHub API. With conditional=True, returns None if unchanged since last run."""
     url = f"{GITHUB_API}{path}"
     if params:
         url += "?" + urllib.parse.urlencode(params)
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
     if GITHUB_TOKEN:
         headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
-    _, _, body = http_get(url, headers)
-    return json.loads(body)
+    if conditional and url in ETAGS:
+        headers["If-None-Match"] = ETAGS[url]
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **headers})
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                if conditional and r.headers.get("ETag"):
+                    PENDING_ETAGS[url] = r.headers["ETag"]
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == 304:
+                return None
+            if e.code in (404, 410, 401, 409, 422) or (e.code == 403 and attempt == 2):
+                raise HttpError(e.code, url, e.read()[:500])
+            if e.code not in (403, 429) and e.code < 500:
+                raise HttpError(e.code, url, e.read()[:500])
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if attempt == 2:
+                raise
+        time.sleep(3 * (attempt + 1))
+    raise HttpError(0, url)
 
 
 def gh_paged(path, params=None, max_pages=5):
@@ -256,7 +287,10 @@ def check_github(state, first_run):
     gstate = state.setdefault("github", {})
     old_repos = gstate.setdefault("repos", {})
 
-    repos = gh_paged(f"/orgs/{org}/repos", {"type": "public", "sort": "pushed"})
+    repos = gh(f"/orgs/{org}/repos", {"type": "public", "per_page": 100}, conditional=True)
+    if repos is None:  # nothing pushed anywhere in the org since last run
+        repos = [{"name": n, "html_url": f"https://github.com/{org}/{n}", "pushed_at": v.get("pushed_at"),
+                  "default_branch": v.get("default_branch")} for n, v in old_repos.items()]
     seen = set()
     for r in repos:
         name = r["name"]
@@ -265,6 +299,9 @@ def check_github(state, first_run):
         is_new_repo = rs is None
         if is_new_repo:
             rs = old_repos[name] = {"releases": [], "tags": [], "branches": {}, "pushed_at": None}
+        if r.get("default_branch"):
+            rs["default_branch"] = r["default_branch"]
+        if is_new_repo:
             if not first_run:
                 hot = is_hot(name, r.get("description"))
                 msgs.append("\n".join([
@@ -278,9 +315,10 @@ def check_github(state, first_run):
 
         # ---- Releases (checked every run; edits don't change pushed_at) ----
         try:
-            releases = gh(f"/repos/{org}/{name}/releases", {"per_page": 20})
+            releases = gh(f"/repos/{org}/{name}/releases", {"per_page": 20}, conditional=True)
         except HttpError:
             releases = []
+        releases = releases or []
         known = set(rs["releases"])
         for rel in reversed(releases):
             if rel["id"] in known:
@@ -588,6 +626,55 @@ def doc_diff_summary(old, new):
     return lines, "\n".join(added + removed + sections)
 
 
+def check_upstream(state, first_run):
+    """Pull requests in upstream repos that mention GIWA: new ones, and merges."""
+    msgs = []
+    ustate = state.setdefault("upstream", {})
+    for repo in UPSTREAM_REPOS:
+        seen = ustate.setdefault(repo, {})
+        repo_first = first_run or not seen.get("_init")
+        try:
+            prs = gh(f"/repos/{repo}/pulls", {"state": "all", "sort": "updated", "direction": "desc", "per_page": 50},
+                     conditional=True)
+        except HttpError as e:
+            log(f"upstream {repo}: {e}")
+            continue
+        if prs is None:
+            continue
+        for pr in prs:
+            text = " ".join([pr.get("title") or "", (pr.get("head") or {}).get("ref") or "", pr.get("body") or ""])
+            if UPSTREAM_KEYWORD not in text.lower():
+                continue
+            key = str(pr["number"])
+            status = "merged" if pr.get("merged_at") else pr.get("state")
+            old = seen.get(key)
+            seen[key] = status
+            if repo_first or old == status:
+                continue
+            if old is None:
+                emoji, what = "🔀", "New GIWA PR"
+            elif status == "merged":
+                emoji, what = "✅", "GIWA PR merged"
+            elif status == "closed":
+                emoji, what = "❌", "GIWA PR closed"
+            else:
+                emoji, what = "🔁", "GIWA PR reopened"
+            body = short(pr.get("body") or "", 300)
+            author = (pr.get("user") or {}).get("login", "")
+            msgs.append("\n".join([
+                header(emoji, f"{what} in {repo}", is_hot(pr.get("title"), pr.get("body"))),
+                "",
+                f"<b>#{pr['number']}: {esc(pr.get('title'))}</b>",
+                f"by <i>{esc(author)}</i>",
+                *([esc(body)] if body and old is None else []),
+                "",
+                link(pr["html_url"], "Open PR"),
+            ]))
+        seen["_init"] = True
+    log(f"Upstream: {len(UPSTREAM_REPOS)} repos checked, {len(msgs)} alert(s)")
+    return msgs
+
+
 def check_docs(state, first_run):
     msgs = []
     dstate = state.setdefault("docs", {})
@@ -672,30 +759,34 @@ def main():
     state = load_state()
     init = state.setdefault("initialized", {})
     fails = state.setdefault("fail_streaks", {})
+    ETAGS.update(state.get("etags", {}))
     failures = []
 
     # GitHub and docs are handled one after the other, and each one's alerts are
     # sent and its state saved right away, so a slow docs site can never hold
     # back (or lose) GitHub alerts.
-    for key, fn in (("github", check_github), ("docs", check_docs)):
+    for key, fn in (("github", check_github), ("upstream", check_upstream), ("docs", check_docs)):
         first = not init.get(key)
         backup = json.loads(json.dumps(state.get(key, {})))
         try:
             msgs = fn(state, first)
-            if first and (state.get(key, {}).get("repos") or state.get(key, {}).get("pages")):
+            if first and (state.get(key, {}).get("repos") or state.get(key, {}).get("pages") or key == "upstream"):
                 init[key] = True
             if fails.get(key, 0) >= 3:
                 msgs.append(f"✅ {key} check is working again")
             fails[key] = 0
+            ETAGS.update(PENDING_ETAGS)
         except Exception as e:
+            err = e
             log(f"{key} check failed: {e!r}")
             state[key] = backup  # discard partial progress so nothing is skipped
             failures.append(key)
             fails[key] = fails.get(key, 0) + 1
             msgs = []
-            if fails[key] == 3:
-                msgs.append(f"⚠️ <b>GIWA monitor: {key} check failing</b>\n\n"
-                            f"Failed 3 runs in a row. Last error:\n<code>{esc(short(repr(e), 300))}</code>")
+        PENDING_ETAGS.clear()
+        if key in failures and fails[key] == 3:
+            msgs.append(f"⚠️ <b>GIWA monitor: {key} check failing</b>\n\n"
+                        f"Failed 3 runs in a row. Last error:\n<code>{esc(short(repr(err), 300))}</code>")
 
         if key == "github" and not state.get("started_announced") and init.get("github"):
             n_pages = len(state.get("docs", {}).get("pages", {}))
@@ -718,6 +809,7 @@ def main():
         # Send first; only persist state if sending worked, so nothing is lost.
         send_messages(msgs)
         state["last_run"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        state["etags"] = dict(ETAGS)
         save_state(state)
 
     now = time.time()
