@@ -251,6 +251,7 @@
    },
    "node": {
     "branches": {
+     "docs/ports-note": "72cbf25850299d39e882d4c61acd85f96f9a457e",
      "feature/docker-base-images-upgrade": "074c2c95ceb22ddc34e5072a5a51e89aec001bb8",
      "feature/op-reth": "c9a1b1a8f00cd17f763a4d3da334ae9bc72e0dd7",
      "issues/15": "aaff05e11f7bcdf9b53de0ebfbcc889ed9ecd8c3",
@@ -267,9 +268,9 @@
      "issues/57": "b4792b4a9f11b77c9bb0f241654da06518f480f8",
      "issues/59": "bfd8490f10f401a604a240470f23a632aa62dfaf",
      "issues/64": "d38b76f5e8256b87f449c0cde1374987e0b6c38d",
-     "main": "09284021c307e88c52995375d0f2973cd23b72e5"
+     "main": "3939ef31c5b5e24314fd46619e7de67ae6d40593"
     },
-    "pushed_at": "2026-11-12T11:32:19Z",
+    "pushed_at": "2026-12-10T09:43:39Z",
     "releases": [
      254013965,
      268566948,
@@ -283,9 +284,11 @@
      411479494,
      432291727,
      436342002,
-     442856828
+     442856828,
+     476443526
     ],
     "tags": [
+     "v0.8.0",
      "v0.7.2",
      "v0.7.1",
      "v0.7.0",
@@ -348,6 +351,6 @@
   "github": true
  },
  "last_heartbeat": 1796841301.520278,
- "last_run": "2026-12-09",
+ "last_run": "2026-12-10",
  "started_announced": true
 }
