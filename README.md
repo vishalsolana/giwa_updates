@@ -6,6 +6,7 @@ Checks for changes every ~5 minutes and posts a short summary to a Telegram grou
 |---|---|
 | GitHub org [`giwa-io`](https://github.com/giwa-io) | new repo, new commits on **any branch** (with commit list + files changed), new branch, new tag, new release (with release notes), repo removed |
 | Upstream repos (`ethereum-optimism/superchain-ops`, `superchain-registry`, `optimism`, `ethereum-lists/chains`) | new pull request mentioning **GIWA**, and when it is merged or closed |
+| **Ethereum L1** (on-chain) | an OP Stack chain deployed with chain ID **9134**; its batcher starting to post; first ETH bridged in; batcher changes; deposit and ETH milestones |
 | Docs [`docs.giwa.io/giwa-chain/en`](https://docs.giwa.io/giwa-chain/en) | new page, removed page, edited page (with sections changed + added/removed lines) |
 
 Any alert that mentions **mainnet** is marked 🔥 **MAINNET-RELATED** so it stands out.
@@ -83,6 +84,11 @@ Set these as `env:` values in `.github/workflows/monitor.yml`:
 | `GITHUB_ORG` | `giwa-io` | GitHub org to watch |
 | `DOCS_ROOT` | `https://docs.giwa.io/giwa-chain/en` | docs section to watch |
 | `HEARTBEAT_DAYS` | `7` | days between "still running" messages |
+| `L1_CHAIN_IDS` | `9134` | chain IDs to watch for on Ethereum (comma-separated) |
+| `L1_RPC` | `https://ethereum-rpc.publicnode.com` | Ethereum RPC endpoint |
+
+### How the on-chain watcher works
+Each run reads every new Ethereum block. A transaction whose input contains a watched chain ID is checked further. It counts as a deployment only if it created an `OptimismPortal` (via the OP Stack `ProxyCreation` event) and that portal's `SystemConfig.l2ChainId()` returns the watched chain ID. For each deployment found, the bot watches the batcher's transaction count and the portal's `TransactionDeposited` events. The block cursor is stored in the Actions cache, not in git.
 
 ## Run locally
 ```bash

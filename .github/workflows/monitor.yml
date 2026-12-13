@@ -29,6 +29,15 @@ jobs:
         with:
           python-version: "3.12"
 
+      # The L1 block cursor changes every run, so it lives in the Actions cache, not in git.
+      - name: Restore L1 cursor
+        if: ${{ !inputs.test }}
+        uses: actions/cache/restore@v4
+        with:
+          path: .l1cache
+          key: l1-cursor-${{ github.run_id }}
+          restore-keys: l1-cursor-
+
       - name: Send test message
         if: ${{ inputs.test }}
         env:
@@ -44,6 +53,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         timeout-minutes: 7
         run: python monitor.py
+
+      - name: Save L1 cursor
+        if: ${{ always() && !inputs.test && hashFiles('.l1cache/cursor.json') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .l1cache
+          key: l1-cursor-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save state
         if: ${{ always() && !inputs.test }}

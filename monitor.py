@@ -47,6 +47,14 @@ UPSTREAM_REPOS = [r.strip() for r in os.environ.get(
     "ethereum-optimism/superchain-ops,ethereum-optimism/superchain-registry,"
     "ethereum-optimism/optimism,ethereum-lists/chains").split(",") if r.strip()]
 UPSTREAM_KEYWORD = os.environ.get("UPSTREAM_KEYWORD", "giwa").lower()
+# Ethereum L1: watch for OP Stack chains deployed with these chain IDs.
+L1_RPC = os.environ.get("L1_RPC", "https://ethereum-rpc.publicnode.com")
+L1_CHAIN_IDS = [int(c) for c in os.environ.get("L1_CHAIN_IDS", "9134").split(",") if c.strip()]
+# Deployments already known when this feature was added (chain 9134, 12 Dec 2026).
+L1_SEED_TXS = [t.strip() for t in os.environ.get(
+    "L1_SEED_TXS", "0x13f0a41f51bc27a1ae1e0e0e8cc7edb9d6c97c217eadfc8c318b3642ed536ffc").split(",") if t.strip()]
+L1_MAX_BLOCKS = int(os.environ.get("L1_MAX_BLOCKS", "400"))  # ~80 min of blocks per run at most
+L1_CURSOR_FILE = os.environ.get("L1_CURSOR_FILE", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".l1cache", "cursor.json"))
 HEARTBEAT_DAYS = float(os.environ.get("HEARTBEAT_DAYS", "7"))
 # Alert when the docs site has failed this many runs in a row.
 DOCS_FAIL_ALERT_AFTER = int(os.environ.get("DOCS_FAIL_ALERT_AFTER", "6"))
@@ -529,7 +537,8 @@ def fetch_page(url):
     try:
         status, ctype, body = http_get(url + ".md", retries=0, timeout=15)
         text = body.decode("utf-8", "replace")
-        if status == 200 and "html" not in ctype.lower() and not text.lstrip().lower().startswith(("<!doctype", "<html")):
+        if (status == 200 and "html" not in ctype.lower() and not text.lstrip().lower().startswith(("<!doctype", "<html"))
+                and "# Page Not Found" not in text[:2000]):
             links = re.findall(r"\]\((https?://[^)\s]+|/[^)\s]*)\)", text)
             return normalize(text), links
     except Exception:
@@ -683,6 +692,293 @@ def check_upstream(state, first_run):
     return msgs
 
 
+# --------------------------------------------------------------------------
+# Ethereum L1 (on-chain) monitoring
+# --------------------------------------------------------------------------
+# Verified against the real chain-9134 deployment (tx 0x13f0a41f…, block 26617481):
+TOPIC_PROXY_CREATION = "0x2b0807147ac5f5ad7b63c6e9cb89ca7845eb37da447c7f6ecf18ae41fcab8815"  # ProxyCreation(string,address)
+TOPIC_DEPOSIT = "0xb3813568d9991fc951961fcb4c784893574240a28925604d09fc577c55bb7c32"  # TransactionDeposited(address,address,uint256,bytes)
+SEL_SYSTEM_CONFIG = "0x33d7e2bd"  # OptimismPortal.systemConfig()
+SEL_L2_CHAIN_ID = "0xd6ae3cd5"    # SystemConfig.l2ChainId()
+SEL_BATCHER_HASH = "0xe81b2c6d"   # SystemConfig.batcherHash()
+SEL_OWNER = "0x8da5cb5b"          # owner()
+ETHERSCAN = "https://etherscan.io"
+DEPOSIT_MILESTONES = [10, 100, 1000, 10000, 100000]
+ETH_MILESTONES = [1, 10, 100, 1000, 10000, 100000]
+
+
+def rpc(method, params):
+    data = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(L1_RPC, data=data, headers={"Content-Type": "application/json", "User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                res = json.loads(r.read())
+            if "error" in res:
+                raise RuntimeError(f"RPC {method}: {res['error']}")
+            return res["result"]
+        except urllib.error.HTTPError as e:
+            if e.code < 500 and e.code != 429:
+                raise RuntimeError(f"RPC {method}: HTTP {e.code}")
+            if attempt == 2:
+                raise
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if attempt == 2:
+                raise
+            time.sleep(2 * (attempt + 1))
+
+
+def eth_call_addr(to, sel, block="latest"):
+    try:
+        out = rpc("eth_call", [{"to": to, "data": sel}, block])
+        return "0x" + out[-40:] if out and len(out) >= 66 else None
+    except RuntimeError:
+        return None
+
+
+def eth_call_uint(to, sel, block="latest"):
+    try:
+        out = rpc("eth_call", [{"to": to, "data": sel}, block])
+        return int(out, 16) if out and out != "0x" else None
+    except RuntimeError:
+        return None
+
+
+def short_addr(a):
+    return f"{a[:6]}…{a[-4:]}" if a else "?"
+
+
+def addr_link(a):
+    return link(f"{ETHERSCAN}/address/{a}", short_addr(a))
+
+
+def block_time(bn):
+    b = rpc("eth_getBlockByNumber", [hex(bn), False])
+    return datetime.fromtimestamp(int(b["timestamp"], 16), timezone.utc).isoformat()
+
+
+def nonce_at(addr, bn):
+    """Nonce at block bn. Public nodes keep only recent state, so for older blocks
+    fall back to: 'latest' if the deploy is only minutes old, else 0 (fresh wallet)."""
+    try:
+        return int(rpc("eth_getTransactionCount", [addr, hex(bn)]), 16)
+    except RuntimeError:
+        head = int(rpc("eth_blockNumber", []), 16)
+        return int(rpc("eth_getTransactionCount", [addr, "latest"]), 16) if head - bn < 20 else 0
+
+
+def inspect_deploy_tx(txh, chain_ids):
+    """If txh deployed an OP Stack chain with one of chain_ids, return its details."""
+    tx = rpc("eth_getTransactionByHash", [txh])
+    rcpt = rpc("eth_getTransactionReceipt", [txh])
+    if not tx or not rcpt or rcpt.get("status") != "0x1":
+        return None
+    contracts = {}
+    for lg in rcpt["logs"]:
+        if lg["topics"] and lg["topics"][0] == TOPIC_PROXY_CREATION:
+            d = lg["data"][2:]
+            try:
+                addr = "0x" + d[88:128]
+                ln = int(d[128:192], 16)
+                name = bytes.fromhex(d[192:192 + ln * 2]).decode(errors="replace")
+                contracts[name] = addr
+            except ValueError:
+                continue
+    portal = contracts.get("OptimismPortal")
+    if not portal:
+        return None
+    bn = int(rcpt["blockNumber"], 16)
+    sc = eth_call_addr(portal, SEL_SYSTEM_CONFIG)
+    cid = eth_call_uint(sc, SEL_L2_CHAIN_ID) if sc else None
+    if cid is None:  # older contracts: fall back to the chain id found in the calldata
+        words = {tx["input"][10 + i:74 + i] for i in range(0, len(tx["input"]) - 10, 64)}
+        cid = next((c for c in chain_ids if f"{c:064x}" in words), None)
+    if cid not in chain_ids:
+        return None
+    batcher = eth_call_addr(sc, SEL_BATCHER_HASH) if sc else None
+    return {
+        "chain_id": cid, "tx": txh, "block": bn, "deployer": tx["from"], "opcm": tx.get("to"),
+        "system_config": sc, "portal": portal, "owner": eth_call_addr(sc, SEL_OWNER) if sc else None,
+        "batcher": batcher, "contracts": contracts,
+        "batcher_nonce_at_deploy": nonce_at(batcher, bn) if batcher else 0,
+        "deposits": 0, "deposit_eth": 0.0, "eth_deposits": 0,
+    }
+
+
+def deploy_card(dep, hot=True):
+    when = block_time(dep["block"])
+    lines = [
+        f"SystemConfig {addr_link(dep['system_config'])} · Portal {addr_link(dep['portal'])}",
+        f"Deployer {addr_link(dep['deployer'])} · Owner {addr_link(dep['owner'])}",
+        f"Batcher {addr_link(dep['batcher'])}",
+        "",
+        "⚠️ Not confirmed by GIWA yet. Could be a copycat. Don't bridge funds until GIWA announces it.",
+    ]
+    return card("Ethereum L1", f"OP Stack chain with chain ID {dep['chain_id']} deployed on Ethereum",
+                f"{ETHERSCAN}/address/{dep['system_config']}", lines, when,
+                f"{ETHERSCAN}/tx/{dep['tx']}", hot)
+
+
+def scan_blocks(frm, to, chain_ids):
+    """Look through every transaction in blocks frm..to for a chain deployment."""
+    words = {f"{c:064x}": c for c in chain_ids}
+    found = []
+
+    def one(bn):
+        b = rpc("eth_getBlockByNumber", [hex(bn), True])
+        hits = []
+        for tx in (b or {}).get("transactions", []):
+            inp = tx.get("input") or ""
+            if len(inp) < 10 + 64 * 10 or not tx.get("to"):
+                continue
+            if any(inp[10 + i:74 + i] in words for i in range(0, len(inp) - 10, 64)):
+                hits.append(tx["hash"])
+        return hits
+
+    with ThreadPoolExecutor(4) as ex:
+        for hits in ex.map(one, range(frm, to + 1)):
+            for h in hits:
+                d = inspect_deploy_tx(h, chain_ids)
+                if d:
+                    found.append(d)
+    return found
+
+
+def count_deposits(portal, frm, to):
+    """Return (count, total ETH minted, count with ETH, first ETH deposit (block, eth, tx, from))."""
+    n, eth, n_eth, first = 0, 0.0, 0, None
+    step = 10000
+    for start in range(frm, to + 1, step):
+        logs = rpc("eth_getLogs", [{"address": portal, "fromBlock": hex(start),
+                                    "toBlock": hex(min(start + step - 1, to)), "topics": [TOPIC_DEPOSIT]}])
+        for lg in logs:
+            n += 1
+            d = lg["data"][2:]
+            try:
+                mint = int(d[128:192], 16) / 1e18  # opaqueData starts with uint256 mint
+            except ValueError:
+                mint = 0
+            if mint > 0:
+                eth += mint
+                n_eth += 1
+                if first is None:
+                    first = (int(lg["blockNumber"], 16), mint, lg["transactionHash"], "0x" + lg["topics"][1][-40:])
+    return n, eth, n_eth, first
+
+
+def load_cursor():
+    try:
+        with open(L1_CURSOR_FILE) as f:
+            return json.load(f)
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def save_cursor(c):
+    os.makedirs(os.path.dirname(L1_CURSOR_FILE), exist_ok=True)
+    with open(L1_CURSOR_FILE, "w") as f:
+        json.dump(c, f)
+
+
+PENDING_CURSOR = {}
+
+
+def check_l1(state, first_run):
+    if not L1_RPC or not L1_CHAIN_IDS:
+        return []
+    msgs = []
+    lstate = state.setdefault("l1", {})
+    deps = lstate.setdefault("deployments", {})
+    cursor = load_cursor()  # kept in the Actions cache, not in git (it changes every run)
+    head = int(rpc("eth_blockNumber", []), 16)
+
+    # 1) Known deployments (seeds) - picked up once, without a "new deploy" alert.
+    for txh in L1_SEED_TXS:
+        if any(d["tx"].lower() == txh.lower() for d in deps.values()):
+            continue
+        d = inspect_deploy_tx(txh, L1_CHAIN_IDS)
+        if d:
+            d["seeded"] = True
+            deps[d["system_config"]] = d
+
+    # 2) New deployments: scan new blocks.
+    start = cursor.get("block", head - 25) + 1
+    if head - start + 1 > L1_MAX_BLOCKS:
+        log(f"L1: {head - start + 1} blocks behind, scanning only the last {L1_MAX_BLOCKS}")
+        start = head - L1_MAX_BLOCKS + 1
+    if start <= head:
+        for d in scan_blocks(start, head, L1_CHAIN_IDS):
+            if d["system_config"] in deps:
+                continue
+            deps[d["system_config"]] = d
+            if not first_run:
+                msgs.append(deploy_card(d))
+    cursor["block"] = head
+
+    # 3) Activity on each tracked deployment.
+    pcur = cursor.setdefault("portal", {})
+    for sc, d in deps.items():
+        new_seed = d.pop("seeded", False)
+        # bridge deposits
+        if d["portal"] in pcur:
+            n, eth, n_eth, first = count_deposits(d["portal"], pcur[d["portal"]] + 1, head)
+            n, eth, n_eth = d["deposits"] + n, d["deposit_eth"] + eth, d["eth_deposits"] + n_eth
+        else:  # cursor lost or new deployment: recount everything
+            n, eth, n_eth, first = count_deposits(d["portal"], d["block"], head)
+            if d.get("eth_deposits"):
+                first = None  # already reported earlier
+        pcur[d["portal"]] = head
+        old_n, old_eth = d["deposits"], d["deposit_eth"]
+        d["deposits"], d["deposit_eth"], d["eth_deposits"] = n, round(eth, 6), n_eth
+        # batcher
+        batcher = eth_call_addr(sc, SEL_BATCHER_HASH) or d["batcher"]
+        nonce = int(rpc("eth_getTransactionCount", [batcher, "latest"]), 16)
+        old_batcher, d["batcher"] = d["batcher"], batcher
+        was_active = d.get("batcher_active", False)
+        d["batcher_active"] = nonce > d.get("batcher_nonce_at_deploy", 0) if batcher == old_batcher else was_active
+        d["batcher_txs"] = nonce - d.get("batcher_nonce_at_deploy", 0)
+
+        cid = d["chain_id"]
+        subject = f"{ETHERSCAN}/address/{d['portal']}"
+        if first_run or new_seed:
+            msgs.append(card(
+                "Ethereum L1", f"Now tracking chain {cid} on Ethereum", f"{ETHERSCAN}/address/{sc}", [
+                    f"Deployed {fmt_time(block_time(d['block']))} by {addr_link(d['deployer'])}",
+                    f"Batcher {addr_link(batcher)}: {'active, ' + str(d['batcher_txs']) + ' txs' if d['batcher_active'] else 'not active yet'}",
+                    f"Bridge (OptimismPortal): {n} deposit(s), {eth:.4f} ETH bridged in",
+                    "",
+                    "⚠️ Not confirmed by GIWA yet. Don't bridge funds until GIWA announces it.",
+                ], None, f"{ETHERSCAN}/tx/{d['tx']}", True))
+            continue
+        if batcher != old_batcher:
+            msgs.append(card("Ethereum L1", f"Chain {cid}: batcher changed to {short_addr(batcher)}",
+                             f"{ETHERSCAN}/address/{sc}", [f"Old batcher {addr_link(old_batcher)}"],
+                             None, f"{ETHERSCAN}/address/{batcher}", True))
+        if d["batcher_active"] and not was_active:
+            msgs.append(card("Ethereum L1", f"Chain {cid}: batcher {short_addr(batcher)} is sending transactions on Ethereum",
+                             f"{ETHERSCAN}/address/{batcher}",
+                             ["The chain is producing blocks. Still not proof that it is GIWA's."],
+                             None, f"{ETHERSCAN}/address/{batcher}", True))
+        if first and not old_eth:
+            fb, feth, ftx, ffrom = first
+            msgs.append(card("Ethereum L1", f"Chain {cid}: first ETH bridged in ({feth:g} ETH)", subject,
+                             [f"From {addr_link(ffrom)}",
+                              "People are bridging to a chain GIWA has not confirmed. Do not send funds there."],
+                             block_time(fb), f"{ETHERSCAN}/tx/{ftx}", True))
+        for m in DEPOSIT_MILESTONES:
+            if old_n < m <= n:
+                msgs.append(card("Ethereum L1", f"Chain {cid}: {m:,} bridge deposits", subject,
+                                 [f"Total bridged in: {eth:,.4f} ETH"], None, subject, True))
+        for m in ETH_MILESTONES:
+            if old_eth < m <= eth:
+                msgs.append(card("Ethereum L1", f"Chain {cid}: over {m:,} ETH bridged in", subject,
+                                 [f"{n:,} deposits so far"], None, subject, True))
+    PENDING_CURSOR.clear()
+    PENDING_CURSOR.update(cursor)  # saved by main() only after the alerts are sent
+    log(f"L1: head {head}, {len(deps)} deployment(s) tracked, {len(msgs)} alert(s)")
+    return msgs
+
+
 def check_docs(state, first_run):
     msgs = []
     dstate = state.setdefault("docs", {})
@@ -761,12 +1057,12 @@ def main():
     # GitHub and docs are handled one after the other, and each one's alerts are
     # sent and its state saved right away, so a slow docs site can never hold
     # back (or lose) GitHub alerts.
-    for key, fn in (("github", check_github), ("upstream", check_upstream), ("docs", check_docs)):
+    for key, fn in (("github", check_github), ("upstream", check_upstream), ("l1", check_l1), ("docs", check_docs)):
         first = not init.get(key)
         backup = json.loads(json.dumps(state.get(key, {})))
         try:
             msgs = fn(state, first)
-            if first and (state.get(key, {}).get("repos") or state.get(key, {}).get("pages") or key == "upstream"):
+            if first and (state.get(key, {}).get("repos") or state.get(key, {}).get("pages") or key in ("upstream", "l1")):
                 init[key] = True
             if fails.get(key, 0) >= 3:
                 msgs.append(f"✅ {key} check is working again")
@@ -807,6 +1103,8 @@ def main():
         state["last_run"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         state["etags"] = dict(ETAGS)
         save_state(state)
+        if key == "l1" and key not in failures and PENDING_CURSOR:
+            save_cursor(PENDING_CURSOR)
 
     now = time.time()
     if HEARTBEAT_DAYS and state.get("started_announced") and now - state.get("last_heartbeat", 0) > HEARTBEAT_DAYS * 86400:
