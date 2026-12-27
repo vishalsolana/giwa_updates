@@ -15,8 +15,8 @@
     "title": "Bridging ERC-20 Token"
    },
    "https://docs.giwa.io/giwa-chain/en/get-started/bridging/eth": {
-    "hash": "00be9f17a76916ac2dcbe4f961656c1517280bda4511f4bdbaa957759211d950",
-    "title": "Bridging ETH"
+    "hash": "9c2d72fcb1d30466a9beafbf89593c41144a8f97db2f60651c4f5d0e8920bfea",
+    "title": "eth"
    },
    "https://docs.giwa.io/giwa-chain/en/get-started/connect-to-giwa": {
     "hash": "ffe7be90df9a405e6ac11baea9900f8c35696cbb6fa998625d414090ae00b968",
@@ -190,23 +190,23 @@
  },
  "docs_announced": true,
  "etags": {
-  "https://api.github.com/orgs/giwa-io/repos?type=public&per_page=100": "\"48944997551e07d4246a5e3447bbaba80a34236c6d907eec1d5ac12e6dc13a47\"",
-  "https://api.github.com/repos/ethereum-lists/chains/pulls?state=all&sort=updated&direction=desc&per_page=50": "\"4f5d03a13ab68ab41aa3d15507809043aa90e0722a1146663c3e37f1a8e22187\"",
-  "https://api.github.com/repos/ethereum-optimism/optimism/pulls?state=all&sort=updated&direction=desc&per_page=50": "\"e52bed8afe38cea39bd4746ced218f75ec17cb5b58c9c8330276a6e4bd47e37f\"",
-  "https://api.github.com/repos/ethereum-optimism/superchain-ops/pulls?state=all&sort=updated&direction=desc&per_page=50": "\"fc6869c20fbc62b07cd4bd2630e894c69fdf50728e33c4edffed37f2bbb9a466\"",
-  "https://api.github.com/repos/ethereum-optimism/superchain-registry/pulls?state=all&sort=updated&direction=desc&per_page=50": "\"28f7f33fc7859f27f031ee402aef495ba2236e7bda8a5226e4a28e600346a0d4\"",
-  "https://api.github.com/repos/giwa-io/.github/releases?per_page=20": "\"b453f903505888738a8e861d5812b1e6dd8a9f88019d417ca08f027058303520\"",
-  "https://api.github.com/repos/giwa-io/PoWFaucet/releases?per_page=20": "\"b453f903505888738a8e861d5812b1e6dd8a9f88019d417ca08f027058303520\"",
-  "https://api.github.com/repos/giwa-io/chain-operations/releases?per_page=20": "\"b453f903505888738a8e861d5812b1e6dd8a9f88019d417ca08f027058303520\"",
-  "https://api.github.com/repos/giwa-io/chains/releases?per_page=20": "\"b453f903505888738a8e861d5812b1e6dd8a9f88019d417ca08f027058303520\"",
-  "https://api.github.com/repos/giwa-io/dojang/releases?per_page=20": "\"9fb6f2fcf50ba69c673061132aa9109a3e7828870ac37a2cc64974913d065490\"",
-  "https://api.github.com/repos/giwa-io/giwa-yeonjang/releases?per_page=20": "\"3a8c54c9d56171ec70b82a61a58c4299091cf29a93405c60c918723385371800\"",
-  "https://api.github.com/repos/giwa-io/node/releases?per_page=20": "\"ca6764344cc3354f1c082d072ea725ffda4f0d48d38822e164a00a1af3216f30\"",
-  "https://api.github.com/repos/giwa-io/optimism/releases?per_page=20": "\"b453f903505888738a8e861d5812b1e6dd8a9f88019d417ca08f027058303520\"",
-  "https://api.github.com/repos/giwa-io/rundler/releases?per_page=20": "\"b453f903505888738a8e861d5812b1e6dd8a9f88019d417ca08f027058303520\"",
-  "https://api.github.com/repos/giwa-io/superchain-ops/releases?per_page=20": "\"b453f903505888738a8e861d5812b1e6dd8a9f88019d417ca08f027058303520\"",
-  "https://api.github.com/repos/giwa-io/superchain-registry/releases?per_page=20": "\"b453f903505888738a8e861d5812b1e6dd8a9f88019d417ca08f027058303520\"",
-  "https://api.github.com/repos/giwa-io/viem/releases?per_page=20": "\"b453f903505888738a8e861d5812b1e6dd8a9f88019d417ca08f027058303520\""
+  "https://api.github.com/orgs/giwa-io/repos?type=public&per_page=100": "\"53397a293005ca4f5536b9e8fd841b38dfecaa21fe36c2ccf0bd1201b1fadbd1\"",
+  "https://api.github.com/repos/ethereum-lists/chains/pulls?state=all&sort=updated&direction=desc&per_page=50": "\"e9dda129474f149f27d7616b78f9884ddccc76805b78d4d4dfe69a315b0aa2cb\"",
+  "https://api.github.com/repos/ethereum-optimism/optimism/pulls?state=all&sort=updated&direction=desc&per_page=50": "\"fd0ef38d834155f1ccd4dc1bb4fced38d4a6c4709c50e318e1be5000d47539ce\"",
+  "https://api.github.com/repos/ethereum-optimism/superchain-ops/pulls?state=all&sort=updated&direction=desc&per_page=50": "\"9413c427302a54b5cc010daaa51c8774fef241208ee567c52e65e4dd7033d6d7\"",
+  "https://api.github.com/repos/ethereum-optimism/superchain-registry/pulls?state=all&sort=updated&direction=desc&per_page=50": "\"24af5fe7fa915fa16c8818a936a3a9eb2d657ee4ef5d20f1bba444a09b565af8\"",
+  "https://api.github.com/repos/giwa-io/.github/releases?per_page=20": "\"19dfd01a9eacc730c17b8710efbcac7762ed06f823340fc928d1b67cce44d0b8\"",
+  "https://api.github.com/repos/giwa-io/PoWFaucet/releases?per_page=20": "\"19dfd01a9eacc730c17b8710efbcac7762ed06f823340fc928d1b67cce44d0b8\"",
+  "https://api.github.com/repos/giwa-io/chain-operations/releases?per_page=20": "\"19dfd01a9eacc730c17b8710efbcac7762ed06f823340fc928d1b67cce44d0b8\"",
+  "https://api.github.com/repos/giwa-io/chains/releases?per_page=20": "\"19dfd01a9eacc730c17b8710efbcac7762ed06f823340fc928d1b67cce44d0b8\"",
+  "https://api.github.com/repos/giwa-io/dojang/releases?per_page=20": "\"7aa288b8256e058100b7c0d9ccc5c082d645fef0c130ad5810904d54d1530a88\"",
+  "https://api.github.com/repos/giwa-io/giwa-yeonjang/releases?per_page=20": "\"e81ec8f5991fea61b029a1ccae61423a7c7bb8b75870cd24980bde69f9026b15\"",
+  "https://api.github.com/repos/giwa-io/node/releases?per_page=20": "\"47c97e12dcd7e5b4c5d56bf26c5bdba0b93d9949ac4bc7d66dc396e4d382fa0a\"",
+  "https://api.github.com/repos/giwa-io/optimism/releases?per_page=20": "\"19dfd01a9eacc730c17b8710efbcac7762ed06f823340fc928d1b67cce44d0b8\"",
+  "https://api.github.com/repos/giwa-io/rundler/releases?per_page=20": "\"19dfd01a9eacc730c17b8710efbcac7762ed06f823340fc928d1b67cce44d0b8\"",
+  "https://api.github.com/repos/giwa-io/superchain-ops/releases?per_page=20": "\"19dfd01a9eacc730c17b8710efbcac7762ed06f823340fc928d1b67cce44d0b8\"",
+  "https://api.github.com/repos/giwa-io/superchain-registry/releases?per_page=20": "\"19dfd01a9eacc730c17b8710efbcac7762ed06f823340fc928d1b67cce44d0b8\"",
+  "https://api.github.com/repos/giwa-io/viem/releases?per_page=20": "\"19dfd01a9eacc730c17b8710efbcac7762ed06f823340fc928d1b67cce44d0b8\""
  },
  "fail_streaks": {
   "docs": 0,
