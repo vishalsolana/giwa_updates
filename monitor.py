@@ -541,8 +541,10 @@ def fetch_page(url):
                 and "# Page Not Found" not in text[:2000]):
             links = re.findall(r"\]\((https?://[^)\s]+|/[^)\s]*)\)", text)
             return normalize(text), links
-    except Exception:
-        pass
+    except HttpError as e:
+        if e.status not in (404, 410):
+            raise  # temporary problem: skip the page this run instead of reading the HTML version
+    # Only pages without a markdown version are read as HTML.
     _, _, body = http_get(url, retries=1, timeout=15)
     p = TextExtractor()
     p.feed(body.decode("utf-8", "replace"))
@@ -979,6 +981,10 @@ def check_l1(state, first_run):
     return msgs
 
 
+def is_md(text):
+    return text.lstrip().startswith("> For the complete documentation index") or text.lstrip().startswith("# ")
+
+
 def check_docs(state, first_run):
     msgs = []
     dstate = state.setdefault("docs", {})
@@ -1001,6 +1007,16 @@ def check_docs(state, first_run):
         text = pages[url]
         h = hashlib.sha256(text.encode()).hexdigest()
         prev = known.get(url)
+        if prev is not None and prev["hash"] != h:
+            try:
+                with open(snap_path(url)) as f:
+                    old_md = is_md(f.read())
+            except FileNotFoundError:
+                old_md = is_md(text)
+            if old_md != is_md(text):
+                # Same page read in the other format (markdown vs HTML): not a real change.
+                log(f"Docs: {url} came back as {'markdown' if is_md(text) else 'HTML'}; ignoring this run")
+                continue
         title = page_title(text, url)
         if prev is None:
             if not first_run:
